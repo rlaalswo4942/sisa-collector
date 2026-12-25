@@ -4,15 +4,39 @@ on:
   # Primary trigger: the backend Worker's cron dispatches this every hour at
   # :40 (GitHub's own schedule runs only a few times a day in practice).
   workflow_dispatch:
+    inputs:
+      bump_now:
+        description: "50일을 안 기다리고 주석 숫자를 바로 바꾸기(시험용)"
+        type: boolean
+        default: false
   # Safety net in case the Worker's dispatch token expires.
   schedule:
-    - cron: "17 */6 * * *"
+    # 08:00 / 12:00 / 18:00 KST 알림 전에 세 번씩 시도한다(GitHub가 자주 늦거나 건너뜀).
+    # KST 05·06·07시 / 09·10·11시 / 15·16·17시 17분. 새 뉴스가 없으면 바로 끝난다.
+    - cron: "17 0-2,6-8,20-22 * * *"
 
 concurrency:
   group: collect
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  # 공개 저장소는 60일 동안 변경이 없으면 GitHub가 자동 실행을 끈다(2026-12-07에 실제로 멈춤).
+  # 마지막 커밋이 50일을 넘기면 fetch_rss.py 첫 줄 주석 숫자를 1→2→…→9→1로 바꿔 커밋한다.
+  # 그 커밋부터 다시 50일을 세므로 다음 숫자 변경도 저절로 예약된다.
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: bump keepalive number
+        env:
+          BUMP_NOW: ${{ inputs.bump_now }}
+        run: bash keepalive.sh
+
   collect:
     runs-on: ubuntu-latest
     env:

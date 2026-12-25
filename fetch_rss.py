@@ -1,3 +1,4 @@
+# keepalive: 1
 """Fetch Google News RSS, ask the backend which items are new, write the ones
 that need real-URL resolution to resolve_input.json."""
 import calendar
